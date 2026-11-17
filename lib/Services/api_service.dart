@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:projekt_izynierski/DataModels/budynek_mapy.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:projekt_izynierski/DataModels/zadanie_details_model.dart';
+import 'package:projekt_izynierski/DataModels/podanie_model.dart';
 
 class ApiService {
   static const String baseUrl = 'http://10.0.2.2:8000/api';
@@ -177,28 +179,37 @@ class ApiService {
     return true;
   }
 
-  Future<bool> sendPodanie(
-      {required String type, required String content}) async {
+  Future<void> sendPodanie({
+    required String temat,
+    required String tresc,
+    required List<String> filePaths,
+  }) async {
     final token = await getToken();
     if (token == null) throw Exception('Token not found');
 
-    final response = await http.post(
-      Uri.parse('$baseUrl/podania'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode({
-        'type': type,
-        'content': content,
-      }),
+    var request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$baseUrl/student/zlozpodanie'),
     );
 
-    if (response.statusCode == 200 || response.statusCode == 201) {
-      return true;
-    } else {
-      throw Exception('Nie udało się wysłać podania');
+    request.headers.addAll({
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
+    });
+
+    request.fields['temat'] = temat;
+    request.fields['tresc'] = tresc;
+
+    for (var path in filePaths) {
+      request.files.add(
+        await http.MultipartFile.fromPath('plik[]', path),
+      );
+    }
+
+    var streamedResponse = await request.send();
+
+    if (streamedResponse.statusCode != 200 && streamedResponse.statusCode != 301 && streamedResponse.statusCode != 302) {
+      throw Exception('Nie udało się wysłać podania (Kod: ${streamedResponse.statusCode})');
     }
   }
 
@@ -345,17 +356,18 @@ class ApiService {
       throw Exception('Nie udało się zapisać na kurs');
     }
   }
-  Future<dynamic> fetchZadanieDetails(int idZadanie) async {
+  Future<ZadanieDetailsModel> fetchZadanieDetails(int idZadanie) async {
     final headers = await _getHeaders();
     headers['Accept'] = 'application/json';
 
     final response = await http.get(
-      Uri.parse('$baseUrl/student/kurs/{idZadanie}'),
+      Uri.parse('$baseUrl/student/kurs/$idZadanie'),
       headers: headers,
     );
 
     if (response.statusCode == 200) {
-      return jsonDecode(response.body);
+      final Map<String, dynamic> data = jsonDecode(response.body);
+      return ZadanieDetailsModel.fromJson(data);
     } else {
       throw Exception('Błąd ładowania szczegółów zadania: ${response.statusCode}');
     }
@@ -395,6 +407,30 @@ class ApiService {
 
     if (response.statusCode != 200 && response.statusCode != 302) {
       throw Exception('Nie udało się usunąć pliku');
+    }
+  }
+
+  Future<List<PodanieModel>> fetchMojePodania() async {
+    final token = await getToken();
+    if (token == null) throw Exception('Token not found');
+
+    final response = await http.get(
+      Uri.parse('$baseUrl/student/edziekanat'), // Укажите ваш API-маршрут для получения списка
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      final List rawList = (decoded is Map && decoded.containsKey('podania'))
+          ? decoded['podania']
+          : (decoded is List ? decoded : []);
+
+      return rawList.map((item) => PodanieModel.fromJson(item)).toList();
+    } else {
+      throw Exception('Błąd pobierania podań (Kod: ${response.statusCode})');
     }
   }
 }

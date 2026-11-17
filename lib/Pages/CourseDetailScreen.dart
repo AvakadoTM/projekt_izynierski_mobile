@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:projekt_izynierski/Services/api_service.dart';
 
 import 'CourseGradesScreen.dart';
+import 'ZadanieScreen.dart';
 
 class CourseDetailScreen extends StatefulWidget {
   final int idKurs;
@@ -112,14 +113,32 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 alignment: Alignment.center,
                 child: const Text("Brak", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               )
-                  : Column(
-                children: zadania.map((z) => Card(
-                  child: ListTile(
-                    title: Text(z['nazwaZadania'] ?? 'Zadanie'),
-                  ),
-                )).toList(),
+                  :
+              Column(
+                children: zadania.map((zadanie) {
+
+                  final int? idZadanie = zadanie['idZadanie'] ?? zadanie['id'];
+                  final String nazwaZadania = zadanie['nazwaZadania'] ?? 'Zadanie';
+
+                  return Card(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    child: ListTile(
+                      title: Text(nazwaZadania),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () {
+                        if (idZadanie != null) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ZadanieScreen(idZadanie: idZadanie),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  );
+                }).toList(),
               ),
-              const SizedBox(height: 16),
 
               Container(
                 decoration: BoxDecoration(
