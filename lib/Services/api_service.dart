@@ -6,6 +6,8 @@ import 'package:projekt_izynierski/DataModels/budynek_mapy.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:projekt_izynierski/DataModels/zadanie_details_model.dart';
 import 'package:projekt_izynierski/DataModels/podanie_model.dart';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 
 class ApiService {
   static const String baseUrl = 'http://10.0.2.2:8000/api';
@@ -202,7 +204,7 @@ class ApiService {
 
     for (var path in filePaths) {
       request.files.add(
-        await http.MultipartFile.fromPath('plik[]', path),
+        await http.MultipartFile.fromPath('files[]', path),
       );
     }
 
@@ -401,7 +403,7 @@ class ApiService {
     headers['Accept'] = 'application/json';
 
     final response = await http.delete(
-      Uri.parse('$baseUrl/student/kurs/redagujzadanie/{idZadanie}/{idPlik}'),
+      Uri.parse('$baseUrl/student/kurs/redagujzadanie/{$idZadanie}/{idPlik}'),
       headers: headers,
     );
 
@@ -415,7 +417,7 @@ class ApiService {
     if (token == null) throw Exception('Token not found');
 
     final response = await http.get(
-      Uri.parse('$baseUrl/student/edziekanat'), // Укажите ваш API-маршрут для получения списка
+      Uri.parse('$baseUrl/student/edziekanat'),
       headers: {
         'Accept': 'application/json',
         'Authorization': 'Bearer $token',
@@ -433,4 +435,74 @@ class ApiService {
       throw Exception('Błąd pobierania podań (Kod: ${response.statusCode})');
     }
   }
-}
+  Future<List<PodaniePlikModel>> fetchPodaniePliki(int idPodanie) async {
+    final token = await getToken();
+    if (token == null) throw Exception('Token not found');
+
+    final response = await http.get(
+      Uri.parse('$baseUrl/student/edziekanat/$idPodanie'),
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      final List rawPliki = (decoded is Map && decoded['listaplikow'] is List)
+          ? decoded['listaplikow']
+          : [];
+      return rawPliki.map((item) => PodaniePlikModel.fromJson(item)).toList();
+    } else {
+      throw Exception('Błąd pobierania plików podania: ${response.statusCode}');
+    }
+    }
+
+
+  Future<File> downloadPublicFile(String storagePath, {String defaultFolder = 'podania'}) async {
+    final token = await getToken();
+    final rootUrl = baseUrl.replaceAll('/api', '');
+
+
+    String cleanPath = storagePath.startsWith('/') ? storagePath.substring(1) : storagePath;
+
+        if (!cleanPath.contains('/')) {
+      cleanPath = '$defaultFolder/$cleanPath';
+    }
+
+        final encodedPath = cleanPath
+        .split('/')
+        .map((segment) => Uri.encodeComponent(segment))
+        .join('/');
+
+    final fileUrl = '$rootUrl/storage/$encodedPath';
+    print('Pobieranie pliku z URL: $fileUrl');
+
+    final response = await http.get(
+      Uri.parse(fileUrl),
+      headers: {
+        if (token != null) 'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      final fileName = cleanPath.split('/').last;
+      Directory? dir;
+      if (Platform.isAndroid) {
+        dir = Directory('/storage/emulated/0/Download');
+        if (!await dir.exists()) {
+          dir = await getExternalStorageDirectory();
+        }
+      } else {
+        dir = await getApplicationDocumentsDirectory();
+      }
+
+      final file = File('${dir!.path}/$fileName');
+      await file.writeAsBytes(response.bodyBytes);
+      return file;
+    } else {
+      throw Exception('Nie udało się pobrać pliku (Kod: ${response.statusCode}, URL: $fileUrl)');
+    }
+  }
+  }
+

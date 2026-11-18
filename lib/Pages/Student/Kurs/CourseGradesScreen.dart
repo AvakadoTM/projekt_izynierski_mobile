@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:projekt_izynierski/Services/api_service.dart';
-import 'package:projekt_izynierski/Pages/ZadanieScreen.dart';
+import 'package:projekt_izynierski/Pages/Student/Kurs/Zadanie/ZadanieScreen.dart';
 
 class CourseGradesScreen extends StatefulWidget {
   final int idKurs;

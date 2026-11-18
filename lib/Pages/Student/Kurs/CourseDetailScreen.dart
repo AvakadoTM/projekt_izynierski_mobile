@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:projekt_izynierski/Services/api_service.dart';
 
 import 'CourseGradesScreen.dart';
-import 'ZadanieScreen.dart';
+import 'Zadanie/ZadanieScreen.dart';
 
 class CourseDetailScreen extends StatefulWidget {
   final int idKurs;
@@ -89,15 +89,49 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 alignment: Alignment.center,
-                child: const Text("Brak", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  "Brak",
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                ),
               )
                   : Column(
-                children: materialy.map((m) => Card(
-                  child: ListTile(
-                    title: Text(m['nazwa'] ?? 'Plik'),
-                    trailing: const Icon(Icons.download),
-                  ),
-                )).toList(),
+                children: materialy.map((m) {
+                  final String fullPath = m['nazwa']?.toString() ?? '';
+                  final String displayName = fullPath.isNotEmpty ? fullPath.split('/').last : 'Plik';
+
+                  return Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.insert_drive_file),
+                      title: Text(displayName),
+                      trailing: const Icon(Icons.download),
+                      onTap: fullPath.isEmpty
+                          ? null
+                          : () async {
+                        try {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Pobieranie: $displayName...')),
+                          );
+                          final savedFile = await _apiService.downloadPublicFile(fullPath);
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Zapisano: ${savedFile.path}'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Błąd pobierania: $e'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  );
+                }).toList(),
               ),
               const SizedBox(height: 16),
 

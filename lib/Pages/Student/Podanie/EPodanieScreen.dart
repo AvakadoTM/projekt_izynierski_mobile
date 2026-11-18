@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:projekt_izynierski/Services/api_service.dart';
-import 'package:projekt_izynierski/Pages/MojePodaniaScreen.dart';
+import 'package:projekt_izynierski/Pages/Student/Podanie/MojePodaniaScreen.dart';
 
 class EPodanieScreen extends StatefulWidget {
   const EPodanieScreen({super.key});

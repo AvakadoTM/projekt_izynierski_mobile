@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:projekt_izynierski/Pages/CoursesScreen.dart';
+import 'package:projekt_izynierski/Pages/Student/Kurs/CoursesScreen.dart';
 import 'package:projekt_izynierski/Services/theme_notifier.dart';
 import 'package:projekt_izynierski/Pages/AuthCheckScreen.dart';
-import 'package:projekt_izynierski/Pages/EPodanieScreen.dart';
-import 'package:projekt_izynierski/Pages/FinancesScreen.dart';
+import 'package:projekt_izynierski/Pages/Student/Podanie/EPodanieScreen.dart';
+import 'package:projekt_izynierski/Pages/Student/FinancesScreen.dart';
 import 'package:projekt_izynierski/Pages/Login.dart';
-import 'package:projekt_izynierski/Pages/Home.dart';
-import 'package:projekt_izynierski/Pages/ConsultationsScreen.dart';
-import 'package:projekt_izynierski/Pages/Prof.dart';
-import 'package:projekt_izynierski/Pages/Plan.dart';
-import 'package:projekt_izynierski/Pages/GradesScreen.dart';
-import 'package:projekt_izynierski/Pages/MapaKampusu.dart';
-import 'package:projekt_izynierski/Pages/SettingsScreen.dart';
+import 'package:projekt_izynierski/Pages/Student/Home.dart';
+import 'package:projekt_izynierski/Pages/Student/ConsultationsScreen.dart';
+import 'package:projekt_izynierski/Pages/Student/Prof.dart';
+import 'package:projekt_izynierski/Pages/Student/Plan/Plan.dart';
+import 'package:projekt_izynierski/Pages/Student/GradesScreen.dart';
+import 'package:projekt_izynierski/Pages/Student/MapaKampusu.dart';
+import 'package:projekt_izynierski/Pages/Student/SettingsScreen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

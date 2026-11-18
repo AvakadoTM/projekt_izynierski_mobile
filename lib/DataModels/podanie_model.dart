@@ -26,3 +26,24 @@ class PodanieModel {
     );
   }
 }
+class PodaniePlikModel {
+  final int idPlik;
+  final String nazwa;
+  final String? typ;
+
+  PodaniePlikModel({
+    required this.idPlik,
+    required this.nazwa,
+    this.typ,
+  });
+
+  factory PodaniePlikModel.fromJson(Map<String, dynamic> json) {
+    return PodaniePlikModel(
+      idPlik: int.tryParse(json['idPlik']?.toString() ?? '0') ?? 0,
+      nazwa: json['nazwa']?.toString() ?? '',
+      typ: json['typ']?.toString(),
+    );
+  }
+
+  String get fileName => nazwa.split('/').last;
+}
