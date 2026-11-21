@@ -12,7 +12,7 @@ import 'package:projekt_izynierski/Pages/Student/Plan/Plan.dart';
 import 'package:projekt_izynierski/Pages/Student/GradesScreen.dart';
 import 'package:projekt_izynierski/Pages/Student/MapaKampusu.dart';
 import 'package:projekt_izynierski/Pages/Student/SettingsScreen.dart';
-
+import 'package:projekt_izynierski/Pages/Student/Coms.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadThemePreference();
@@ -65,7 +65,7 @@ class MyApp extends StatelessWidget {
             '/Konsultacje': ((context) => ConsultationsScreen()),
             '/Oceny': ((context) => GradesScreen()),
             '/Finansy': ((context) => FinancesScreen()),
-            //'/Komunikaty':((context)=> Coms()),
+            '/Komunikaty':((context)=> Coms()),
             '/EPodania': ((context) => EPodanieScreen()),
             '/Przedmioty':((context)=>CoursesScreen()),
             '/Plan': ((context) => PlanZajecScreen()),

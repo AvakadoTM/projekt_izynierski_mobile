@@ -8,6 +8,7 @@ import 'package:projekt_izynierski/DataModels/zadanie_details_model.dart';
 import 'package:projekt_izynierski/DataModels/podanie_model.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:projekt_izynierski/DataModels/komunikat_model.dart';
 
 class ApiService {
   static const String baseUrl = 'http://10.0.2.2:8000/api';
@@ -377,14 +378,17 @@ class ApiService {
 
 
   Future<void> wyslijZadanie(int idZadanie, List<String> filePaths) async {
-    final headers = await _getHeaders();
-    headers['Accept'] = 'application/json';
+    final token = await getToken();
+    if (token == null) throw Exception('Token not found');
 
     var request = http.MultipartRequest(
       'POST',
-      Uri.parse('$baseUrl/student/zadanie/$idZadanie/wyslij'),
+      Uri.parse('$baseUrl/student/kurs/wyslijzadanie/$idZadanie'),
     );
-    request.headers.addAll(headers);
+    request.headers.addAll({
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
+    });
 
     for (var path in filePaths) {
       request.files.add(
@@ -393,22 +397,25 @@ class ApiService {
     }
 
     var streamedResponse = await request.send();
-    if (streamedResponse.statusCode != 200 && streamedResponse.statusCode != 302) {
-      throw Exception('Nie udało się wysłać zadania');
+    if (streamedResponse.statusCode != 200 &&
+        streamedResponse.statusCode != 301 &&
+        streamedResponse.statusCode != 302) {
+      throw Exception('Nie udało się wysłać zadania (Kod: ${streamedResponse.statusCode})');
     }
   }
 
   Future<void> usunPlikZadania(int idZadanie, int idPlik) async {
     final headers = await _getHeaders();
-    headers['Accept'] = 'application/json';
 
-    final response = await http.delete(
-      Uri.parse('$baseUrl/student/kurs/redagujzadanie/{$idZadanie}/{idPlik}'),
+    final response = await http.post(
+      Uri.parse('$baseUrl/student/kurs/redagujzadanie/$idZadanie/$idPlik'),
       headers: headers,
     );
 
-    if (response.statusCode != 200 && response.statusCode != 302) {
-      throw Exception('Nie udało się usunąć pliku');
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się usunąć pliku (Kod: ${response.statusCode})');
     }
   }
 
@@ -502,6 +509,54 @@ class ApiService {
       return file;
     } else {
       throw Exception('Nie udało się pobrać pliku (Kod: ${response.statusCode}, URL: $fileUrl)');
+    }
+  }
+  Future<List<KomunikatModel>> fetchPowiadomienia() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/powiadomienia'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      final List rawList = (decoded is Map && decoded['powiadomienia'] is List)
+          ? decoded['powiadomienia']
+          : [];
+      return rawList.map((item) => KomunikatModel.fromJson(item)).toList();
+    } else if (response.statusCode == 401) {
+      await logoutStorage();
+      throw Exception('Session ended');
+    } else {
+      throw Exception('Błąd pobierania powiadomień (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<OgloszeniaIAnkietyData> fetchOgloszeniaIAnkiety() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/ogloszeniaiankiety'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      final List rawOgloszenia = (decoded is Map && decoded['ogloszenia'] is List)
+          ? decoded['ogloszenia']
+          : [];
+      final List rawAnkiety = (decoded is Map && decoded['ankiety'] is List)
+          ? decoded['ankiety']
+          : [];
+
+      return OgloszeniaIAnkietyData(
+        ogloszenia: rawOgloszenia.map((e) => KomunikatModel.fromJson(e)).toList(),
+        ankiety: rawAnkiety.map((e) => AnkietaModel.fromJson(e)).toList(),
+      );
+    } else if (response.statusCode == 401) {
+      await logoutStorage();
+      throw Exception('Session ended');
+    } else {
+      throw Exception('Błąd pobierania ogłoszeń i ankiet (Kod: ${response.statusCode})');
     }
   }
   }

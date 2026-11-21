@@ -13,6 +13,89 @@ class ZadanieScreen extends StatefulWidget {
 }
 
 class _ZadanieScreenState extends State<ZadanieScreen> {
+  List<String> _selectedFilePaths = [];
+  bool _isSubmitting = false;
+
+  Future<void> _pickFiles() async {
+    try {
+      final List<XFile> result = await openFiles();
+      if (result.isNotEmpty) {
+        setState(() {
+          for (var file in result) {
+            if (!_selectedFilePaths.contains(file.path)) {
+              _selectedFilePaths.add(file.path);
+            }
+          }
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Błąd wyboru plików: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  void _removeSelectedFile(int index) {
+    setState(() {
+      _selectedFilePaths.removeAt(index);
+    });
+  }
+
+  Future<void> _submitZadanie() async {
+    if (_selectedFilePaths.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Najpierw wybierz przynajmniej jeden plik!')),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      await _apiService.wyslijZadanie(widget.idZadanie, _selectedFilePaths);
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Zadanie zostało wysłane pomyślnie!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      setState(() {
+        _selectedFilePaths.clear();
+      });
+      _loadData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Błąd wysyłania: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _deleteServerFile(int idPlik) async {
+    try {
+      await _apiService.usunPlikZadania(widget.idZadanie, idPlik);
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Plik został usunięty'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _loadData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Błąd usuwania: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
   final ApiService _apiService = ApiService();
   late Future<ZadanieDetailsModel> _zadanieFuture;
   bool _isUploading = false;
@@ -27,53 +110,6 @@ class _ZadanieScreenState extends State<ZadanieScreen> {
     setState(() {
       _zadanieFuture = _apiService.fetchZadanieDetails(widget.idZadanie);
     });
-  }
-
-  Future<void> _pickAndUploadFiles() async {
-    try {
-      final List<XFile> result = await openFiles();
-
-      if (result.isNotEmpty) {
-        setState(() => _isUploading = true);
-        List<String> paths = result.map((file) => file.path).toList();
-
-        await _apiService.wyslijZadanie(widget.idZadanie, paths);
-
-        setState(() => _isUploading = false);
-        _loadData();
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Zadanie zostało wysłane")),
-          );
-        }
-      }
-    } catch (e) {
-      setState(() => _isUploading = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Błąd podczas wysyłania: $e")),
-        );
-      }
-    }
-  }
-
-  Future<void> _deleteFile(int idPlik) async {
-    try {
-      await _apiService.usunPlikZadania(widget.idZadanie, idPlik);
-      _loadData();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Plik został usunięty")),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Nie udało się usunąć pliku")),
-        );
-      }
-    }
   }
 
   @override
@@ -125,7 +161,7 @@ class _ZadanieScreenState extends State<ZadanieScreen> {
               Text(zadanie.tresc, style: const TextStyle(fontSize: 15)),
               const Divider(height: 24),
 
-              // Блок отображения оценки из модели
+
               const Text("Ocena:", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 6),
               Text(
@@ -138,34 +174,140 @@ class _ZadanieScreenState extends State<ZadanieScreen> {
               ),
               const Divider(height: 24),
 
-              const Text("Twoje pliki / rozwiązania:", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              zadanie.pliki.isEmpty
-                  ? const Text("Brak przesłanych plików", style: TextStyle(color: Colors.grey))
-                  : Column(
-                children: zadanie.pliki.map((plik) {
+              const Text(
+                "Twoje pliki / rozwiązania:",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+
+              if (zadanie.pliki.isEmpty)
+                const Text("Brak przesłanych plików", style: TextStyle(color: Colors.grey))
+              else
+                ...zadanie.pliki.map((plik) {
+                  final fileName = plik.nazwa.split('/').last;
                   return Card(
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     child: ListTile(
                       leading: const Icon(Icons.insert_drive_file),
-                      title: Text(plik.fileName),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        onPressed: () => _deleteFile(plik.idPlik),
+                      title: Text(fileName, overflow: TextOverflow.ellipsis),
+                      onTap: () async {
+                        try {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Pobieranie: $fileName...')),
+                          );
+                          final saved = await _apiService.downloadPublicFile(
+                            plik.nazwa,
+                            defaultFolder: 'zadania',
+                          );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Zapisano: ${saved.path.split('/').last}'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Błąd pobierania: $e'), backgroundColor: Colors.red),
+                          );
+                        }
+                      },
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.download, color: Colors.blue),
+                            tooltip: 'Pobierz plik',
+                            onPressed: () async {
+                              try {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Pobieranie: $fileName...')),
+                                );
+                                final saved = await _apiService.downloadPublicFile(
+                                  plik.nazwa,
+                                  defaultFolder: 'zadania',
+                                );
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Zapisano: ${saved.path.split('/').last}'),
+                                    backgroundColor: Colors.green,
+                                  ),
+                                );
+                              } catch (e) {
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Błąd pobierania: $e'), backgroundColor: Colors.red),
+                                );
+                              }
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete, color: Colors.red),
+                            tooltip: 'Usuń plik',
+                            onPressed: () => _deleteServerFile(plik.idPlik),
+                          ),
+                        ],
                       ),
                     ),
                   );
-                }).toList(),
-              ),
-              const SizedBox(height: 24),
+                }),
 
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
+              const SizedBox(height: 16),
+
+
+              if (_selectedFilePaths.isNotEmpty) ...[
+                const Text(
+                  "Wybrane pliki do wysłania:",
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                ..._selectedFilePaths.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final fileName = entry.value.split(RegExp('[/\\\\]')).last;
+                  return Card(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    child: ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.attach_file, color: Colors.orange),
+                      title: Text(fileName, overflow: TextOverflow.ellipsis),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.close, color: Colors.red, size: 20),
+                        onPressed: () => _removeSelectedFile(index),
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 12),
+              ],
+
+
+              OutlinedButton.icon(
+                onPressed: _isSubmitting ? null : _pickFiles,
+                icon: const Icon(Icons.note_add),
+                label: const Text("Wybierz pliki"),
+                style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: _pickAndUploadFiles,
-                icon: const Icon(Icons.upload_file),
-                label: const Text("Wybierz pliki i wyślij zadanie", style: TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(height: 12),
+
+
+              _isSubmitting
+                  ? const Center(child: CircularProgressIndicator())
+                  : ElevatedButton.icon(
+                onPressed: _selectedFilePaths.isEmpty ? null : _submitZadanie,
+                icon: const Icon(Icons.send),
+                label: const Text(
+                  "Wyślij zadanie",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  backgroundColor: Colors.blue,
+                  foregroundColor: Colors.white,
+                ),
               ),
             ],
           );

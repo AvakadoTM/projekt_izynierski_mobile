@@ -58,7 +58,7 @@ class _HomeState extends State<Home> {
 
             iconData: Icons.mail_outlined,
             title: "Komunikaty",
-            onPressed: () {},
+            onPressed: () => Navigator.pushNamed(context, '/Komunikaty'),
           ),
           _buildMenuButton(
             context,
