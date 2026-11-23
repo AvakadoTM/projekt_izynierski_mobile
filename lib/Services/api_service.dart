@@ -23,6 +23,13 @@ class ApiService {
       'Authorization': 'Bearer $token',
     };
   }
+  Future<void> saveUserRole(String role) async {
+    await _storage.write(key: 'user_role', value: role);
+  }
+
+  Future<String?> getUserRole() async {
+    return await _storage.read(key: 'user_role');
+  }
 
   Future<void> saveToken(String token) async {
     await _storage.write(key: 'auth_token', value: token);
@@ -32,12 +39,12 @@ class ApiService {
     return await _storage.read(key: 'auth_token');
   }
 
+    Future<void> logoutStorage() async {
+      await _storage.delete(key: 'auth_token');
+      await _storage.delete(key: 'user_role');
+    }
 
-  Future<void> logoutStorage() async {
-    await _storage.delete(key: 'auth_token');
-  }
-
-  Future<Map<String, dynamic>> Login(String email, String password) async {
+  Future<String> Login(String email, String password) async {
     final response = await http.post(
       Uri.parse('$baseUrl/login'),
       headers: {
@@ -52,11 +59,16 @@ class ApiService {
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
       await saveToken(data['token']);
-      return data;
-    }
-    else {
+
+      String role = data['rol']?.toString() ?? '';
+      if (role.isEmpty) {
+        final userData = await fetchMojeDane();
+        role = userData['rol']?.toString() ?? 'Student';
+      }
+      await saveUserRole(role);
+      return role;
+    } else {
       final error = jsonDecode(response.body);
-      //print(error['message']);
       throw Exception(error['message'] ?? 'Auth error');
     }
   }
@@ -557,6 +569,441 @@ class ApiService {
       throw Exception('Session ended');
     } else {
       throw Exception('Błąd pobierania ogłoszeń i ankiet (Kod: ${response.statusCode})');
+    }
+  }
+  // --- PROWADZACY ---
+
+  Future<List<dynamic>> fetchProwadzacyKursy() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/prowadzacy/mojekursy'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      return (decoded is Map && decoded['mojekursy'] is List)
+          ? decoded['mojekursy']
+          : [];
+    } else {
+      throw Exception('Błąd ładowania kursów: ${response.statusCode}');
+    }
+  }
+
+  Future<dynamic> fetchTworzenieKursuData() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/prowadzacy/tworzeniekursu'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Błąd ładowania formularza kursu: ${response.statusCode}');
+    }
+  }
+
+  Future<void> stworzKurs({
+    required String nazwa,
+    required String kod,
+    required int semester,
+    required int przedmiotId,
+    required int kierunekId,
+  }) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/tworzeniekursu'),
+      headers: headers,
+      body: jsonEncode({
+        'nazwa': nazwa,
+        'kod': kod,
+        'semester': semester,
+        'przedmiot': przedmiotId,
+        'kierunek': kierunekId,
+      }),
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się utworzyć kursu (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<dynamic> fetchProwadzacyKursDetails(String nazwaKursu, int idKurs) async {
+    final headers = await _getHeaders();
+    final encodedName = Uri.encodeComponent(nazwaKursu);
+    final response = await http.get(
+      Uri.parse('$baseUrl/prowadzacy/mojekursy/$encodedName/$idKurs'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Błąd ładowania szczegółów kursu: ${response.statusCode}');
+    }
+  }
+
+  Future<void> dodajMaterialyKursu(int idKurs, List<String> filePaths) async {
+    final token = await getToken();
+    if (token == null) throw Exception('Token not found');
+
+    var request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$baseUrl/prowadzacy/dodajmaterialy/$idKurs'),
+    );
+    request.headers.addAll({
+      'Accept': 'application/json',
+      'Authorization': 'Bearer $token',
+    });
+
+    for (var path in filePaths) {
+      request.files.add(
+        await http.MultipartFile.fromPath('pliks[]', path),
+      );
+    }
+
+    var streamedResponse = await request.send();
+    if (streamedResponse.statusCode != 200 &&
+        streamedResponse.statusCode != 301 &&
+        streamedResponse.statusCode != 302) {
+      throw Exception('Nie udało się dodać materiałów (Kod: ${streamedResponse.statusCode})');
+    }
+  }
+
+  Future<void> usunMaterialKursu(int idKurs, int idPlik) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/usunmaterialy/$idKurs/$idPlik'),
+      headers: headers,
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się usunąć materiału (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<void> dodajZadanieKursu({
+    required int kursId,
+    required String nazwaZadania,
+    required String opis,
+    required String termin,
+    required bool czyNaOcene,
+  }) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/dodajzadanie/$kursId'),
+      headers: headers,
+      body: jsonEncode({
+        'nazwaZadania': nazwaZadania,
+        'opis': opis,
+        'termin': termin,
+        'czyNaOcene': czyNaOcene ? 1 : 0,
+      }),
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się dodać zadania (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<void> usunZadanieKursu(int kursId, int idZadanie) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/usunzadanie/$kursId/$idZadanie'),
+      headers: headers,
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się usunąć zadania (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<void> usunStudentaZKursu(int idStudent, int idKurs) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/usunstudentazkursu/$idStudent/$idKurs'),
+      headers: headers,
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się usunąć studenta (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<dynamic> fetchSprawdzenieZadania(int idZadanie, {int? studentId}) async {
+    final headers = await _getHeaders();
+    final uri = Uri.parse('$baseUrl/prowadzacy/otworzzadanie/$idZadanie').replace(
+      queryParameters: studentId != null ? {'student_id': studentId.toString()} : null,
+    );
+    final response = await http.get(uri, headers: headers);
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Błąd ładowania zadania: ${response.statusCode}');
+    }
+  }
+
+  Future<void> ocenZadanie(int idZadanie, int studentId, String ocena) async {
+    final headers = await _getHeaders();
+    final encodedOcena = Uri.encodeComponent(ocena);
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/ocenieniezadania/$idZadanie/$studentId/$encodedOcena'),
+      headers: headers,
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się wystawić oceny (Kod: ${response.statusCode})');
+    }
+  }
+  Future<dynamic> fetchWystawienieOcen({int? zajecieId}) async {
+    final headers = await _getHeaders();
+    final uri = Uri.parse('$baseUrl/prowadzacy/wystawienieocen').replace(
+      queryParameters: zajecieId != null ? {'zajecie_id': zajecieId.toString()} : null,
+    );
+
+    final response = await http.get(uri, headers: headers);
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else if (response.statusCode == 401) {
+      await logoutStorage();
+      throw Exception('Session ended');
+    } else {
+      throw Exception('Błąd ładowania ocen (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<void> wystawOceneKoncowa({
+    required int zajecieId,
+    required int studentId,
+    required String ocena,
+  }) async {
+    final headers = await _getHeaders();
+    final encodedOcena = Uri.encodeComponent(ocena);
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/ocenekoncowe/wystawienieoceny/$zajecieId/$studentId/$encodedOcena'),
+      headers: headers,
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się zapisać oceny (Kod: ${response.statusCode})');
+    }
+  }
+  Future<List<dynamic>> fetchProwadzacyKonsultacje() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/prowadzacy/konsultacje'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      return (decoded is Map && decoded['rezerwowanekonsultacje'] is List)
+          ? decoded['rezerwowanekonsultacje']
+          : [];
+    } else if (response.statusCode == 401) {
+      await logoutStorage();
+      throw Exception('Session ended');
+    } else {
+      throw Exception('Błąd ładowania konsultacji (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<dynamic> fetchKonsultacjaFormData() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/prowadzacy/stworzkonsultacje'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Błąd ładowania budynków i sal (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<void> stworzKonsultacje({
+    required String data,
+    required String godpocz,
+    required String godkon,
+    required int budynekId,
+    required int salaId,
+  }) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/tworzeniekonsultacji'),
+      headers: headers,
+      body: jsonEncode({
+        'data': data,
+        'godpocz': godpocz,
+        'godkon': godkon,
+        'budynek': budynekId,
+        'sala': salaId,
+      }),
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się utworzyć konsultacji (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<void> usunKonsultacje(int idRezerwacja) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/konsultacja/usun/$idRezerwacja'),
+      headers: headers,
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się usunąć konsultacji (Kod: ${response.statusCode})');
+    }
+  }
+  Future<List<dynamic>> fetchProwadzacyRezerwacje() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/prowadzacy/rezerwacje'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      if (decoded is List) return decoded;
+      if (decoded is Map) {
+        return decoded['rezerwacje'] ?? decoded['rezerwowanesale'] ?? [];
+      }
+      return [];
+    } else if (response.statusCode == 401) {
+      await logoutStorage();
+      throw Exception('Session ended');
+    } else {
+      throw Exception('Błąd ładowania rezerwacji (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<dynamic> fetchRezerwacjaFormData() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/prowadzacy/zarezerwujsale'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Błąd ładowania formularza rezerwacji (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<void> stworzRezerwacjeSali({
+    required String data,
+    required String godpocz,
+    required String godkon,
+    required int budynekId,
+    required int salaId,
+    required String typ,
+    int? zajecieId,
+  }) async {
+    final headers = await _getHeaders();
+    final Map<String, dynamic> payload = {
+      'data': data,
+      'godpocz': godpocz,
+      'godkon': godkon,
+      'budynek': budynekId,
+      'sala': salaId,
+      'typ': typ,
+    };
+
+    if (zajecieId != null) {
+      payload['zajecie'] = zajecieId;
+    }
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/tworzenierezerwacji'),
+      headers: headers,
+      body: jsonEncode(payload),
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się zarezerwować sali (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<void> usunRezerwacjeSali(int idRezerwacja) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/rezerwacja/usun/$idRezerwacja'),
+      headers: headers,
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się usunąć rezerwacji (Kod: ${response.statusCode})');
+    }
+  }
+  Future<dynamic> fetchProwadzacyKomunikatyData() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/prowadzacy/komunikaty'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else if (response.statusCode == 401) {
+      await logoutStorage();
+      throw Exception('Session ended');
+    } else {
+      throw Exception('Błąd ładowania danych odbiorców (Kod: ${response.statusCode})');
+    }
+  }
+
+  Future<void> wyslijKomunikatProwadzacy({
+    required String adresat,
+    required int odbiorcaId,
+    required String temat,
+    required String tresc,
+  }) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/prowadzacy/komunikaty'),
+      headers: headers,
+      body: jsonEncode({
+        'adresat': adresat,
+        'odbiorca_id': odbiorcaId,
+        'temat': temat,
+        'tresc': tresc,
+      }),
+    );
+
+    if (response.statusCode != 200 &&
+        response.statusCode != 301 &&
+        response.statusCode != 302) {
+      throw Exception('Nie udało się wysłać komunikatu (Kod: ${response.statusCode})');
     }
   }
   }

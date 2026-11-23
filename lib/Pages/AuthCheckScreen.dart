@@ -23,10 +23,15 @@ class _AuthCheckScreenState extends State<AuthCheckScreen> {
     if (!mounted) return;
 
     if (loggedIn) {
+      final role = await _apiService.getUserRole();
+      if (!mounted) return;
 
-      Navigator.pushReplacementNamed(context, '/Home');
+      if (role == 'Prowadzący') {
+        Navigator.pushReplacementNamed(context, '/ProwadzacyHome');
+      } else {
+        Navigator.pushReplacementNamed(context, '/Home');
+      }
     } else {
-
       Navigator.pushReplacementNamed(context, '/Login');
     }
   }

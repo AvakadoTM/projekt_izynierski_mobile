@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:projekt_izynierski/Services/api_service.dart';
 
-class Login extends StatefulWidget{
-  const Login();
+class Login extends StatefulWidget {
+  const Login({super.key});
 
   @override
   State<Login> createState() => _LoginState();
@@ -14,9 +13,10 @@ class _LoginState extends State<Login> {
   final TextEditingController _passwordController = TextEditingController();
   final ApiService _apiService = ApiService();
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   @override
-  void dispose(){
+  void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -38,15 +38,17 @@ class _LoginState extends State<Login> {
     });
 
     try {
-
-      await _apiService.Login(email, password);
+      final role = await _apiService.Login(email, password);
 
       if (!mounted) return;
 
-      Navigator.pushReplacementNamed(context, '/Home');
+      if (role == 'Prowadzący') {
+        Navigator.pushReplacementNamed(context, '/ProwadzacyHome');
+      } else {
+        Navigator.pushReplacementNamed(context, '/Home');
+      }
     } catch (e) {
       if (!mounted) return;
-
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -64,39 +66,76 @@ class _LoginState extends State<Login> {
   }
 
   @override
-Widget build(BuildContext context){
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text("Moja Uczelnia")),
-      body:Column(
-      children: [
-
-        TextField(
-          controller: _emailController,
-          decoration: const InputDecoration(
-            labelText: "Login",
-            hintText: "Podaj swój Login",
-            border: OutlineInputBorder()
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.school, size: 72, color: Colors.orange),
+              const SizedBox(height: 16),
+              const Text(
+                "Logowanie do systemu",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 28),
+              TextField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: "Login / Email",
+                  hintText: "Podaj swój login",
+                  prefixIcon: Icon(Icons.person_outline),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                decoration: InputDecoration(
+                  labelText: "Hasło",
+                  hintText: "Podaj swoje hasło",
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : _handleLogin,
+                  child: _isLoading
+                      ? const SizedBox(
+                    height: 22,
+                    width: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  )
+                      : const Text(
+                    "Zaloguj się",
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
           ),
-          onChanged: (text){
-            print("$_emailController.text");
-          },
         ),
-        TextField(
-          controller: _passwordController,
-          decoration: const InputDecoration(
-              labelText: "Hasło",
-              hintText: "Podaj swoje hasało",
-              border: OutlineInputBorder()
-          ),
-          onChanged: (text){
-            print("$_passwordController.text");
-          },
-        ),
-        ElevatedButton(onPressed: (){
-          _handleLogin();
-        }, child: Text("Zaloguj się"))
-      ]
-      )
+      ),
     );
   }
 }

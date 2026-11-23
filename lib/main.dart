@@ -7,12 +7,18 @@ import 'package:projekt_izynierski/Pages/Student/FinancesScreen.dart';
 import 'package:projekt_izynierski/Pages/Login.dart';
 import 'package:projekt_izynierski/Pages/Student/Home.dart';
 import 'package:projekt_izynierski/Pages/Student/ConsultationsScreen.dart';
-import 'package:projekt_izynierski/Pages/Student/Prof.dart';
+import 'package:projekt_izynierski/Pages/Prof.dart';
 import 'package:projekt_izynierski/Pages/Student/Plan/Plan.dart';
 import 'package:projekt_izynierski/Pages/Student/GradesScreen.dart';
 import 'package:projekt_izynierski/Pages/Student/MapaKampusu.dart';
 import 'package:projekt_izynierski/Pages/Student/SettingsScreen.dart';
 import 'package:projekt_izynierski/Pages/Student/Coms.dart';
+import 'package:projekt_izynierski/Pages/Prowadzacy/ProwadzacyHome.dart';
+import 'package:projekt_izynierski/Pages/Prowadzacy/ProwadzacyKursyScreen.dart';
+import 'package:projekt_izynierski/Pages/Prowadzacy/WystawienieOcenScreen.dart';
+import 'package:projekt_izynierski/Pages/Prowadzacy/ProwadzacyKonsultacjeScreen.dart';
+import 'package:projekt_izynierski/Pages/Prowadzacy/ProwadzacyRezerwacjeScreen.dart';
+import 'package:projekt_izynierski/Pages/Prowadzacy/ProwadzacyKomunikatyScreen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadThemePreference();
@@ -72,6 +78,12 @@ class MyApp extends StatelessWidget {
             '/Map': ((context) => MapaKampusu()),
             '/Ustawienia': ((context) => SettingsScreen()),
             '/Profil': ((context) => Prof()),
+            '/ProwadzacyHome': ((context)=> ProwadzacyHome()),
+            '/ProwadzacyKursy': (context) => const ProwadzacyKursyScreen(),
+            '/ProwadzacyOceny': (context) => const WystawienieOcenScreen(),
+            '/ProwadzacyKonsultacje': (context) => const ProwadzacyKonsultacjeScreen(),
+            '/ProwadzacyRezerwacje': (context) => const ProwadzacyRezerwacjeScreen(),
+            '/ProwadzacyKomunikaty': (context) => const ProwadzacyKomunikatyScreen(),
             '/': ((context) => AuthCheckScreen()),
           },
         );
