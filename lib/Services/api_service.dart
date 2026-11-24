@@ -983,9 +983,9 @@ class ApiService {
   }
 
   Future<void> wyslijKomunikatProwadzacy({
-    required String adresat,
-    required int odbiorcaId,
-    required String temat,
+    required String targetType,
+    required dynamic targetId,
+    required String tytul,
     required String tresc,
   }) async {
     final headers = await _getHeaders();
@@ -993,9 +993,9 @@ class ApiService {
       Uri.parse('$baseUrl/prowadzacy/komunikaty'),
       headers: headers,
       body: jsonEncode({
-        'adresat': adresat,
-        'odbiorca_id': odbiorcaId,
-        'temat': temat,
+        'target_type': targetType,
+        'target_id': targetId,
+        'tytul': tytul,
         'tresc': tresc,
       }),
     );

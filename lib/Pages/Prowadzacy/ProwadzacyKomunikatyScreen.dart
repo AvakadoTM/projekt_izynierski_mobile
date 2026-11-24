@@ -18,11 +18,11 @@ class _ProwadzacyKomunikatyScreenState extends State<ProwadzacyKomunikatyScreen>
   List<dynamic> _kierunki = [];
   List<dynamic> _kursy = [];
   List<dynamic> _grupy = [];
-  List<dynamic> _studenci = [];
 
   String _selectedAdresat = 'kierunek';
   int? _selectedOdbiorcaId;
 
+  final TextEditingController _studentIndexCtrl = TextEditingController();
   final TextEditingController _tematCtrl = TextEditingController();
   final TextEditingController _trescCtrl = TextEditingController();
 
@@ -34,6 +34,7 @@ class _ProwadzacyKomunikatyScreenState extends State<ProwadzacyKomunikatyScreen>
 
   @override
   void dispose() {
+    _studentIndexCtrl.dispose();
     _tematCtrl.dispose();
     _trescCtrl.dispose();
     super.dispose();
@@ -54,7 +55,6 @@ class _ProwadzacyKomunikatyScreenState extends State<ProwadzacyKomunikatyScreen>
         _kierunki = data['kierunki'] ?? [];
         _kursy = data['kursy'] ?? [];
         _grupy = data['grupy'] ?? [];
-        _studenci = data['studenci'] ?? [];
         _isLoading = false;
       });
     } catch (e) {
@@ -66,56 +66,79 @@ class _ProwadzacyKomunikatyScreenState extends State<ProwadzacyKomunikatyScreen>
     }
   }
 
+  int _extractId(dynamic item, List<String> possibleKeys) {
+    if (item is Map) {
+      for (final key in possibleKeys) {
+        if (item[key] != null) {
+          final parsed = int.tryParse(item[key].toString());
+          if (parsed != null && parsed > 0) return parsed;
+        }
+      }
+      for (final entry in item.entries) {
+        if (entry.key.toString().toLowerCase().startsWith('id') && entry.value != null) {
+          final parsed = int.tryParse(entry.value.toString());
+          if (parsed != null && parsed > 0) return parsed;
+        }
+      }
+    }
+    return 0;
+  }
+
   List<DropdownMenuItem<int>> _buildOdbiorcaItems() {
+    final Set<int> seenIds = {};
+    final List<DropdownMenuItem<int>> items = [];
+
     switch (_selectedAdresat) {
       case 'kierunek':
-        return _kierunki.map((item) {
-          final id = int.tryParse((item['idKierunek'] ?? item['id'] ?? 0).toString()) ?? 0;
+        for (final item in _kierunki) {
+          final id = _extractId(item, ['idKierunek', 'id']);
+          if (id <= 0 || seenIds.contains(id)) continue;
+          seenIds.add(id);
+
           final nazwa = item['nazwa']?.toString() ?? 'Kierunek #$id';
-          return DropdownMenuItem<int>(
+          items.add(DropdownMenuItem<int>(
             value: id,
             child: Text(nazwa, overflow: TextOverflow.ellipsis),
-          );
-        }).toList();
+          ));
+        }
+        break;
 
       case 'kurs':
-        return _kursy.map((item) {
-          final id = int.tryParse((item['idkurs'] ?? item['idKurs'] ?? item['id'] ?? 0).toString()) ?? 0;
+        for (final item in _kursy) {
+          final id = _extractId(item, ['idkurs', 'idKurs', 'id']);
+          if (id <= 0 || seenIds.contains(id)) continue;
+          seenIds.add(id);
+
           final nazwa = item['nazwa']?.toString() ?? 'Kurs #$id';
           final kod = item['kod']?.toString() ?? '';
           final label = kod.isNotEmpty ? "$nazwa ($kod)" : nazwa;
-          return DropdownMenuItem<int>(
+          items.add(DropdownMenuItem<int>(
             value: id,
             child: Text(label, overflow: TextOverflow.ellipsis),
-          );
-        }).toList();
+          ));
+        }
+        break;
 
       case 'grupa':
-        return _grupy.map((item) {
-          final id = int.tryParse((item['idGrupa'] ?? item['id'] ?? 0).toString()) ?? 0;
-          final nazwa = item['nazwa']?.toString() ?? item['numerGrupy']?.toString() ?? 'Grupa #$id';
-          return DropdownMenuItem<int>(
-            value: id,
-            child: Text(nazwa, overflow: TextOverflow.ellipsis),
-          );
-        }).toList();
+        for (final item in _grupy) {
+          final id = _extractId(item, ['idGrupaStudenta', 'idGrupa_studenta', 'idGrupa', 'id']);
+          if (id <= 0 || seenIds.contains(id)) continue;
+          seenIds.add(id);
 
-      case 'student':
-        return _studenci.map((item) {
-          final id = int.tryParse((item['idStudent'] ?? item['id'] ?? 0).toString()) ?? 0;
-          final indeks = item['index']?.toString() ?? '';
-          final user = item['user'] ?? {};
-          final name = "${user['name'] ?? item['name'] ?? ''} ${user['surname'] ?? item['surname'] ?? ''}".trim();
-          final label = indeks.isNotEmpty ? "$indeks - $name" : name;
-          return DropdownMenuItem<int>(
+          final nazwa = item['nazwa']?.toString() ??
+              item['numerGrupy']?.toString() ??
+              'Grupa #$id';
+          final typ = item['typ']?.toString() ?? item['typGrupy']?.toString() ?? '';
+          final label = typ.isNotEmpty ? "$nazwa ($typ)" : nazwa;
+          items.add(DropdownMenuItem<int>(
             value: id,
-            child: Text(label.isNotEmpty ? label : 'Student #$id', overflow: TextOverflow.ellipsis),
-          );
-        }).toList();
-
-      default:
-        return [];
+            child: Text(label, overflow: TextOverflow.ellipsis),
+          ));
+        }
+        break;
     }
+
+    return items;
   }
 
   String _getDropdownLabel() {
@@ -126,20 +149,38 @@ class _ProwadzacyKomunikatyScreenState extends State<ProwadzacyKomunikatyScreen>
         return 'Wybierz kurs';
       case 'grupa':
         return 'Wybierz grupę';
-      case 'student':
-        return 'Wybierz studenta';
       default:
         return 'Wybierz odbiorcę';
     }
   }
 
   Future<void> _sendKomunikat() async {
-    final temat = _tematCtrl.text.trim();
+    final tytul = _tematCtrl.text.trim();
     final tresc = _trescCtrl.text.trim();
 
-    if (_selectedOdbiorcaId == null || temat.isEmpty || tresc.isEmpty) {
+    dynamic targetId;
+    if (_selectedAdresat == 'student') {
+      final indexText = _studentIndexCtrl.text.trim();
+      if (indexText.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Wpisz numer indeksu studenta!")),
+        );
+        return;
+      }
+      targetId = int.tryParse(indexText) ?? indexText;
+    } else {
+      if (_selectedOdbiorcaId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Wybierz odbiorcę z listy!")),
+        );
+        return;
+      }
+      targetId = _selectedOdbiorcaId;
+    }
+
+    if (tytul.isEmpty || tresc.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Wypełnij wszystkie pola i wybierz odbiorcę!")),
+        const SnackBar(content: Text("Wpisz temat oraz treść komunikatu!")),
       );
       return;
     }
@@ -148,9 +189,9 @@ class _ProwadzacyKomunikatyScreenState extends State<ProwadzacyKomunikatyScreen>
 
     try {
       await _apiService.wyslijKomunikatProwadzacy(
-        adresat: _selectedAdresat,
-        odbiorcaId: _selectedOdbiorcaId!,
-        temat: temat,
+        targetType: _selectedAdresat,
+        targetId: targetId,
+        tytul: tytul,
         tresc: tresc,
       );
 
@@ -158,6 +199,7 @@ class _ProwadzacyKomunikatyScreenState extends State<ProwadzacyKomunikatyScreen>
       setState(() {
         _tematCtrl.clear();
         _trescCtrl.clear();
+        _studentIndexCtrl.clear();
         _selectedOdbiorcaId = null;
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -183,7 +225,7 @@ class _ProwadzacyKomunikatyScreenState extends State<ProwadzacyKomunikatyScreen>
 
   @override
   Widget build(BuildContext context) {
-    final dropdownItems = _buildOdbiorcaItems();
+    final dropdownItems = _selectedAdresat != 'student' ? _buildOdbiorcaItems() : <DropdownMenuItem<int>>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -229,22 +271,34 @@ class _ProwadzacyKomunikatyScreenState extends State<ProwadzacyKomunikatyScreen>
               ],
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<int>(
-              value: dropdownItems.any((item) => item.value == _selectedOdbiorcaId)
-                  ? _selectedOdbiorcaId
-                  : null,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: _getDropdownLabel(),
-                border: const OutlineInputBorder(),
+            if (_selectedAdresat == 'student')
+              TextField(
+                controller: _studentIndexCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: "Numer indeksu studenta",
+                  hintText: "Np. 100001",
+                  prefixIcon: Icon(Icons.badge_outlined),
+                  border: OutlineInputBorder(),
+                ),
+              )
+            else
+              DropdownButtonFormField<int>(
+                value: dropdownItems.any((item) => item.value == _selectedOdbiorcaId)
+                    ? _selectedOdbiorcaId
+                    : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: _getDropdownLabel(),
+                  border: const OutlineInputBorder(),
+                ),
+                items: dropdownItems,
+                onChanged: (val) {
+                  setState(() {
+                    _selectedOdbiorcaId = val;
+                  });
+                },
               ),
-              items: dropdownItems,
-              onChanged: (val) {
-                setState(() {
-                  _selectedOdbiorcaId = val;
-                });
-              },
-            ),
             const SizedBox(height: 16),
             TextField(
               controller: _tematCtrl,
