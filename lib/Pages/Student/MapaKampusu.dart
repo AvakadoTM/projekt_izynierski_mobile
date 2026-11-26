@@ -101,80 +101,85 @@ class _MapaKampusuState extends State<MapaKampusu> {
   void _pokazBudynek(BudynekMapy budynek) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                budynek.nazwa,
-                style: Theme.of(context)
-                    .textTheme.titleLarge,
-              ),
-
-              const SizedBox(height: 8),
-
-              Text('Adres: ${budynek.adres}'),
-
-              const SizedBox(height: 16),
-
-              const Text(
-                'Dostępne sale:',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  budynek.nazwa,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text('Adres: ${budynek.adres}'),
+                const SizedBox(height: 16),
+                const Text(
+                  'Dostępne sale:',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (budynek.numerySal.isEmpty)
+                  const Text('Brak informacji o salach.')
+                else
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: budynek.numerySal.length,
+                      itemBuilder: (context, index) {
+                        final sala = budynek.numerySal[index];
+                        final selected = sala == _selectedRoom;
 
-              const SizedBox(height: 8),
-
-              if (budynek.numerySal.isEmpty)
-                const Text('Brak informacji o salach.')
-              else
-                ...budynek.numerySal.map((sala) {
-                  final selected = sala == _selectedRoom;
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? Colors.blue.withValues(alpha: 0.15)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                      border: selected
-                          ? Border.all(color: Colors.blue)
-                          : null,
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? Colors.blue.withValues(alpha: 0.15)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                            border: selected
+                                ? Border.all(color: Colors.blue)
+                                : null,
+                          ),
+                          child: ListTile(
+                            dense: true,
+                            leading: Icon(
+                              Icons.door_front_door,
+                              color: selected ? Colors.blue : null,
+                            ),
+                            title: Text(
+                              'Sala $sala',
+                              style: TextStyle(
+                                fontWeight: selected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: selected ? Colors.blue : null,
+                              ),
+                            ),
+                            trailing: selected
+                                ? const Icon(
+                              Icons.check_circle,
+                              color: Colors.blue,
+                            )
+                                : null,
+                          ),
+                        );
+                      },
                     ),
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(
-                        Icons.door_front_door,
-                        color: selected
-                            ? Colors.blue
-                            : null,
-                      ),
-                      title: Text(
-                        'Sala $sala',
-                        style: TextStyle(
-                          fontWeight: selected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: selected
-                              ? Colors.blue
-                              : null,
-                        ),
-                      ),
-                      trailing: selected
-                          ? const Icon(
-                        Icons.check_circle,
-                        color: Colors.blue,
-                      )
-                          : null,
-                    ),
-                  );
-                }),
-            ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),
