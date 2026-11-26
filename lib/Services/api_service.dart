@@ -1006,5 +1006,49 @@ class ApiService {
       throw Exception('Nie udało się wysłać komunikatu (Kod: ${response.statusCode})');
     }
   }
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String newPasswordConfirmation,
+  }) async {
+    final headers = await _getHeaders();
+    final response = await http.post(
+      Uri.parse('$baseUrl/ustawienia/haslo'),
+      headers: headers,
+      body: jsonEncode({
+        'current_password': currentPassword,
+        'new_password': newPassword,
+        'new_password_confirmation': newPasswordConfirmation,
+      }),
+    );
+
+    if (response.statusCode == 200 ||
+        response.statusCode == 301 ||
+        response.statusCode == 302) {
+      return;
+    } else if (response.statusCode == 422) {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map) {
+        if (decoded['errors'] is Map) {
+          final errors = decoded['errors'] as Map;
+          if (errors.isNotEmpty) {
+            final firstErrorList = errors.values.first;
+            if (firstErrorList is List && firstErrorList.isNotEmpty) {
+              throw Exception(firstErrorList.first.toString());
+            }
+          }
+        }
+        if (decoded['message'] != null) {
+          throw Exception(decoded['message'].toString());
+        }
+      }
+      throw Exception('Nieprawidłowe dane hasła.');
+    } else if (response.statusCode == 401) {
+      await logoutStorage();
+      throw Exception('Sesja wygasła.');
+    } else {
+      throw Exception('Błąd zmiany hasła (Kod: ${response.statusCode})');
+    }
+  }
   }
 
