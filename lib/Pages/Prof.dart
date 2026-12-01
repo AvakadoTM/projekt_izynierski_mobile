@@ -82,11 +82,9 @@ class _ProfState extends State<Prof> {
 
             final bool isProwadzacy = role == 'Prowadzący';
 
-            // Поля преподавателя
             final String tytulNaukowy = userData['TytulNaukowy']?.toString() ?? 'Brak';
             final String katedra = userData['katedra']?.toString() ?? 'Brak';
 
-            // Поля студента (безопасное преобразование в String)
             final String studentCard = userData['index']?.toString() ?? 'Brak';
             final String wydzial = userData['wydzial']?.toString() ?? 'Brak';
             final String kierunek = userData['kierunek']?.toString() ?? 'Brak';

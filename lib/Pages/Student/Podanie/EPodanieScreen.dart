@@ -16,7 +16,7 @@ class _EPodanieScreenState extends State<EPodanieScreen> {
 
   String? _selectedType;
   bool _isLoading = false;
-  List<String> _selectedFilePaths = []; // Храним пути к выбранным файлам
+  List<String> _selectedFilePaths = [];
 
   final List<String> _podanieTypes = [
     'Wniosek o stypendium rektora',
@@ -162,7 +162,6 @@ class _EPodanieScreenState extends State<EPodanieScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Поле ввода текста заявления
             TextField(
               controller: _contentController,
               maxLines: 8,
@@ -240,7 +239,6 @@ class _EPodanieScreenState extends State<EPodanieScreen> {
             ),
             const SizedBox(height: 30),
 
-            // Кнопка отправки
             _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : ElevatedButton(

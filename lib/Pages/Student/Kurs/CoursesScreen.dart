@@ -32,7 +32,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
         _myCourses = data['mojekursy'] ?? [];
         _allAvailableCourses = data['wszystkiekursy'] ?? [];
 
-        // Определяем текущий семестр (максимальный семестр среди моих курсов)
         if (_myCourses.isNotEmpty) {
           _currentSemester = _myCourses.map((e) => e['Semester'] ?? 1).reduce((a, b) => a > b ? a : b);
         }
@@ -41,7 +40,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
     });
   }
 
-  // Поиск и запись по введенному коду или названию
   void _searchAndEnroll() {
     final query = _searchController.text.trim().toLowerCase();
     if (query.isEmpty) return;

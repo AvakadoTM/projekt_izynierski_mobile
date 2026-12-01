@@ -96,7 +96,6 @@ class ApiService {
     }
   }
 
-  //Logout
   Future<void> logout() async {
     final token = await getToken();
     if (token != null) {
@@ -1048,6 +1047,39 @@ class ApiService {
       throw Exception('Sesja wygasła.');
     } else {
       throw Exception('Błąd zmiany hasła (Kod: ${response.statusCode})');
+    }
+  }
+  Future<dynamic> fetchStudentDashboard() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/stronaglowna/student'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else if (response.statusCode == 401) {
+      await logoutStorage();
+      throw Exception('Session ended');
+    } else {
+      throw Exception('Błąd ładowania pulpitu studenta: ${response.statusCode}');
+    }
+  }
+
+  Future<dynamic> fetchProwadzacyDashboard() async {
+    final headers = await _getHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/stronaglowna/prowadzacy'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else if (response.statusCode == 401) {
+      await logoutStorage();
+      throw Exception('Session ended');
+    } else {
+      throw Exception('Błąd ładowania pulpitu prowadzącego: ${response.statusCode}');
     }
   }
   }
